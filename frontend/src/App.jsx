@@ -1,6 +1,6 @@
 import { useState } from "react";
 import StreamForm from "./components/StreamForm";
-import VideoPlayer from "./components/VideoPlayer"; //Changed videoplayer name
+import VideoPlayer from "./components/videoPlayer"; //Changed videoplayer name
 import { startHLS, stopHLS } from "./services/api";
 import { useEffect } from "react";
 
