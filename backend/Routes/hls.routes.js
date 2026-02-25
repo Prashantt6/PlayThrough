@@ -1,6 +1,6 @@
 const express = require("express");
 const router = express.Router();
-const { generateHLS, stopHLS } = require("../services/hls.service");
+const { generateHLS, stopHLS, ffmpegProcesses } = require("../services/hls.service");
 
 
 router.post("/hls", async (req, res) => {
@@ -26,8 +26,9 @@ router.post("/hls/:id/ping", (req, res) => {
   const entry = ffmpegProcesses.get(req.params.id);
   if (entry) {
     entry.lastSeen = Date.now();
+    return res.sendStatus(200);
   }
-  res.status(200).end();
+  return res.sendStatus(404);
 });
 
 
