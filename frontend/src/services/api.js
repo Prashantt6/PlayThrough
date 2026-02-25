@@ -1,5 +1,7 @@
+const BASE_URL = import.meta.env.VITE_API_BASE_URL || "http://localhost:3000";
+
 export const startHLS = async (videoUrl) => {
-  const response = await fetch("http://localhost:3000/api/hls", {
+  const response = await fetch(`${BASE_URL}/api/hls`, {
     method: "POST",
     headers: {
       "Content-Type": "application/json",
@@ -14,10 +16,10 @@ export const startHLS = async (videoUrl) => {
   return response.json();
 };
 
-export const stopHLS = async(id) =>{
+export const stopHLS = async (id) => {
   if(!id) return 
 
-  await fetch(`http://localhost:3000/api/hls/${id}`,{
-    method: "DELETE"
+  await fetch(`${BASE_URL}/api/hls/${id}/stop`, {
+    method: "POST",
   })
-}
+};

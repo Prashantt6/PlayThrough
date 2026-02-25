@@ -1,61 +1,118 @@
-import { useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import StreamForm from "./components/StreamForm";
-import VideoPlayer from "./components/videoPlayer"; //Changed videoplayer name
+import VideoPlayer from "./components/videoPlayer";
 import { startHLS, stopHLS } from "./services/api";
-import { useEffect } from "react";
+
+const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || "http://localhost:3000";
 
 function App() {
-  const [playlistURL, setPlaylistURL] = useState(null)
-  const [streamId, setStreamId] = useState(null)
-  const [loading, setLoading] = useState(false)
+  const [playlistURL, setPlaylistURL] = useState(null);
+  const [streamId, setStreamId] = useState(null);
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState("");
+  const streamIdRef = useRef(null);
+  const pingRef = useRef(null);
 
-  const handleStart = async(url) =>{
-    
-    try{
-      setLoading(true)
-      setPlaylistURL(null)
-      
-      const data = await startHLS(url);
-      setPlaylistURL(data.playlistUrl)
-      setStreamId(data.streamId)
-    }catch(err){
-      alert("Failed to start streaming")
-    }finally{
-      setLoading(false)
+  const stopActiveStream = useCallback(async () => {
+    const id = streamIdRef.current;
+    if (!id) return;
+
+    try {
+      await stopHLS(id);
+    } catch {
+      // best effort cleanup
+    } finally {
+      streamIdRef.current = null;
+      setStreamId((current) => (current === id ? null : current));
+    }
+  }, []);
+
+  const handleStart = async (url) => {
+    if (!url) return;
+
+    setError("");
+
+    if (streamIdRef.current) {
+      await stopActiveStream();
     }
 
-  }
-useEffect(() => {
-  if (!streamId) return;
+    setLoading(true);
+    setPlaylistURL(null);
+    setStreamId(null);
+
+    try {
+      const data = await startHLS(url);
+      const id = data.id || data.streamId;
+
+      if (!data.playlistUrl || !id) {
+        throw new Error("Invalid streaming response.");
+      }
+
+      setPlaylistURL(data.playlistUrl);
+      setStreamId(id);
+      streamIdRef.current = id;
+    } catch (err) {
+      setError(err?.message || "Failed to start streaming");
+      setPlaylistURL(null);
+      setStreamId(null);
+      streamIdRef.current = null;
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    if (!streamId) return;
 
     const interval = setInterval(() => {
-      fetch(`http://localhost:3000/api/hls/${streamId}/ping`, {
+      fetch(`${API_BASE_URL}/api/hls/${streamId}/ping`, {
         method: "POST",
-        keepalive: true
+        keepalive: true,
       }).catch(() => {});
-    }, 15000); // 15 seconds
+    }, 15000);
 
-    return () => clearInterval(interval);
+    pingRef.current = interval;
+
+    return () => {
+      clearInterval(interval);
+      if (pingRef.current === interval) {
+        pingRef.current = null;
+      }
+    };
   }, [streamId]);
 
-
-
-
+  useEffect(() => {
+    return () => {
+      if (pingRef.current) {
+        clearInterval(pingRef.current);
+      }
+      stopActiveStream();
+    };
+  }, [stopActiveStream]);
 
   return (
     <div className="container">
-  <div className="card">
-    <div className="title">PlayThrough</div>
-    <StreamForm onStart={handleStart} />
-    {loading && <div className="status">Preparing to stream....</div>}
-    <VideoPlayer playlistURL={playlistURL} />
-  </div>
-
-
-</div>
-
-  )
+      <div className="card">
+        <div className="title">PlayThrough</div>
+        <StreamForm onStart={handleStart} />
+        {loading && <div className="status">Preparing to stream....</div>}
+        {error && <div className="status error">{error}</div>}
+        <VideoPlayer
+          playlistURL={playlistURL}
+          title="PlayThrough Stream"
+          autoPlay={false}
+          preload="metadata"
+          onError={(message) => setError(message)}
+          onQualityChange={(level) => {
+            console.log("Quality changed:", level);
+          }}
+          onSpeedChange={(rate) => {
+            console.log(`Speed changed: ${rate}x`);
+          }}
+        />
+      </div>
+    </div>
+  );
 }
-
 
 export default App;
