@@ -109,6 +109,10 @@ button:hover {
   color: rgba(200, 255, 235, 0.6);
 }
 
+.status.error {
+  color: #ff8f8f;
+}
+
 .player-wrapper {
   width: 100%;
   margin-top: 24px;
@@ -126,4 +130,3 @@ button:hover {
   height: 100%;
   object-fit: contain;
 }
-
