@@ -12,12 +12,13 @@ const startHLS = async (req, res) =>{
                 })
         }
 
-        const { id } = await generateHLS(url)
+        const { id, playlistPath } = await generateHLS(url)
 
         return res.status(200)
             .json({
                 success: true,
-                playlistUrl: `/hls/${id}/index.m3u8`
+                streamId: id,
+                playlistUrl: `${req.protocol}://${req.get("host")}${playlistPath}`
             })
     }catch(error){
         console.error("HLS Controller Error:", error)

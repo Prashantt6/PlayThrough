@@ -41,7 +41,7 @@ const ffmpegArgs = [
 "-crf", "23",
 
   // audio re-encode (MANDATORY)
-  "-map", "0:a:0",
+  "-map", "0:a:0?",
   "-c:a", "aac",
   "-ac", "2",
   "-b:a", "128k",
@@ -77,29 +77,41 @@ const ffmpegArgs = [
 
   // wait until playlist + first segment exist
   await new Promise((resolve, reject) => {
+    const ready = () =>
+      fs.existsSync(playlistPath) && fs.existsSync(firstSegmentPath);
+
+    let settled = false;
+    const finish = (err) => {
+      if (settled) return;
+      settled = true;
+      clearInterval(interval);
+      clearTimeout(timeout);
+      err ? reject(err) : resolve();
+    };
+
     const interval = setInterval(() => {
-      if (
-        fs.existsSync(playlistPath) &&
-        fs.existsSync(firstSegmentPath)
-      ) {
-        clearInterval(interval);
-        resolve();
-      }
+      if (ready()) finish();
     }, 500);
 
+    // never leave the request hanging forever
+    const timeout = setTimeout(() => {
+      finish(new Error("Timed out waiting for first HLS segment"));
+    }, 60 * 1000);
+
+    ffmpeg.on("error", (err) => finish(err));
+
     ffmpeg.on("close", (code) => {
-      clearInterval(interval);
       ffmpegProcesses.delete(id);
 
-      if (code !== 0) {
-        reject(new Error("FFmpeg exited with error"));
-      }
+      // short videos can finish before the poll runs — still a success
+      if (code === 0 && ready()) return finish();
+      finish(new Error(`FFmpeg exited with code ${code}`));
     });
   });
 
   return {
     id,
-    playlistUrl: `http://localhost:3000/hls/${id}/index.m3u8`,
+    playlistPath: `/hls/${id}/index.m3u8`,
   };
 };
 
@@ -117,16 +129,16 @@ const stopHLS = (id) => {
     fs.rmSync(dir, { recursive: true, force: true });
   }
 };
-setInterval(() => {
-  const now = Date.now();
+// setInterval(() => {
+//   const now = Date.now();
 
-  for (const [id, entry] of ffmpegProcesses.entries()) {
-    if (now - entry.lastSeen > 2 * 60 * 1000) { 
-      console.log("💀 Killing abandoned stream:", id);
-      stopHLS(id);
-    }
-  }
-}, 30 * 1000); 
+//   for (const [id, entry] of ffmpegProcesses.entries()) {
+//     if (now - entry.lastSeen > 2 * 60 * 1000) { 
+//       console.log("💀 Killing abandoned stream:", id);
+//       stopHLS(id);
+//     }
+//   }
+// }, 30 * 1000); 
 
 
 

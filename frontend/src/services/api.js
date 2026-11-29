@@ -1,5 +1,5 @@
 export const startHLS = async (videoUrl) => {
-  const response = await fetch("http://localhost:3000/api/hls", {
+  const response = await fetch("http://localhost:4000/api/hls", {
     method: "POST",
     headers: {
       "Content-Type": "application/json",
@@ -17,7 +17,7 @@ export const startHLS = async (videoUrl) => {
 export const stopHLS = async(id) =>{
   if(!id) return 
 
-  await fetch(`http://localhost:3000/api/hls/${id}`,{
+  await fetch(`http://localhost:4000/api/hls/${id}`,{
     method: "DELETE"
   })
 }

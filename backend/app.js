@@ -15,7 +15,7 @@ const PORT = process.env.PORT || 3000
 
 app.use(
   cors({
-    origin: "http://localhost:5173",
+    origin: "*",
     methods: ["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
     allowedHeaders: ["Content-Type", "Authorization"],
     credentials: true
@@ -26,7 +26,7 @@ app.use(
 app.use('/api',streamRouter)
 app.use('/api', hlsRouter)
 
-app.use("/hls", express.static("hls", {
+app.use("/hls", express.static(path.join(__dirname, "hls"), {
   setHeaders(res, path) {
     if (path.endsWith(".m3u8")) {
       res.set("Content-Type", "application/vnd.apple.mpegurl");
@@ -43,7 +43,6 @@ app.use("/hls", express.static("hls", {
 app.get('/', (req,res) =>{
     res.send("This is the video streaming server")
 })
-
 app.listen(PORT, () =>{
     console.log(`Server is running at port ${PORT}`)
 })
